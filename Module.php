@@ -99,6 +99,7 @@ class Module extends \Aurora\System\Module\AbstractModule
         $this->subscribeEvent('Files::CheckUrl', array($this, 'onCheckUrl'));
 
         $this->subscribeEvent('Files::GetStorages::after', array($this, 'onAfterGetStorages'));
+        $this->subscribeEvent('Files::UploadFile::before', array($this, 'onBeforeUploadFile'));
         $this->subscribeEvent('Files::GetFileInfo::after', array($this, 'onAfterGetFileInfo'), 10);
         $this->subscribeEvent('Files::GetItems::before', [$this, 'onBeforeGetItems']);
         $this->subscribeEvent('Files::GetItems', array($this, 'onGetItems'));
@@ -1066,6 +1067,23 @@ class Module extends \Aurora\System\Module\AbstractModule
             $iSpaceLimitMb
         );
         return $iSpaceLimitMb;
+    }
+
+    /**
+     * @ignore
+     * @param array $aArgs Arguments of event.
+     * @param mixed $mResult Is passed by reference.
+     */
+    public function onBeforeUploadFile(&$aArgs, &$mResult)
+    {
+        $Type = $aArgs['Type'] ?? null;
+        if (
+            in_array($Type, [self::$sFavoritesStorageType, self::$sTrashStorageType], true) &&
+            $this->checkStorageType(\Aurora\System\Enums\FileStorageType::Personal)
+        ) {
+            Api::checkUserRoleIsAtLeast(\Aurora\System\Enums\UserRole::NormalUser);
+            throw new ApiException(\Aurora\System\Notifications::AccessDenied);
+        }
     }
 
     /**
