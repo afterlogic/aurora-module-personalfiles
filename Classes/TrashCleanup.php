@@ -71,17 +71,18 @@ class TrashCleanup
             throw new RuntimeException('Refusing to clean a symlinked personal files trash directory');
         }
 
-        $stagingName = $user->StagingName;
+        $stagingName = $user->getAttribute('StagingName');
         if ($stagingName !== null) {
             $this->removeStagedMetadata($trashPath . '/' . $stagingName);
         }
 
         $expired = $this->getExpiredItems($trashPath, $cutoff);
-        if ($expired === [] && $user->Items === null) {
+        $journalItems = $user->getAttribute('Items');
+        if ($expired === [] && $journalItems === null) {
             return;
         }
 
-        $pending = $user->Items === null ? [] : json_decode($user->Items, true, 512, JSON_THROW_ON_ERROR);
+        $pending = $journalItems === null ? [] : json_decode($journalItems, true, 512, JSON_THROW_ON_ERROR);
         $stagingName ??= '.sabredav-cleanup-' . bin2hex(random_bytes(16));
         if ($expired !== []) {
             // Commit the recovery record before the first filesystem change.
@@ -110,7 +111,10 @@ class TrashCleanup
         $usedSpace = (int) Utils::GetDirectorySize($userPath)['size'];
         $connection = Capsule::connection();
         $connection->transaction(function () use ($user, $usedSpace) {
-            $currentUser = User::query()->lockForUpdate()->findOrFail($user->Id);
+            $userQuery = User::query();
+            $userQuery->lockForUpdate();
+            /** @var User $currentUser */
+            $currentUser = $userQuery->findOrFail($user->Id);
             $currentUser->setExtendedProp('PersonalFiles::UsedSpace', $usedSpace);
             if (!$currentUser->save()) {
                 throw new RuntimeException('Could not save personal files used space');
